@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ピッチデッキ スライド構成テンプレート</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      .slide-wrapper { page-break-after: always; break-after: page; }
+      body { background: white !important; }
+    }
+    .slide-nav-btn { flex-shrink: 0; }
+    .slide-nav-btn.active { background-color: #4f46e5; color: white; }
+    .slide-wrapper { transition: opacity 0.2s; }
+    .slide-bg-cover     { background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 100%); }
+    .slide-bg-problem   { background: linear-gradient(135deg, #450a0a 0%, #991b1b 100%); }
+    .slide-bg-solution  { background: linear-gradient(135deg, #052e16 0%, #15803d 100%); }
+    .slide-bg-market    { background: linear-gradient(135deg, #2e1065 0%, #7e22ce 100%); }
+    .slide-bg-product   { background: linear-gradient(135deg, #083344 0%, #0e7490 100%); }
+    .slide-bg-traction  { background: linear-gradient(135deg, #431407 0%, #c2410c 100%); }
+    .slide-bg-team      { background: linear-gradient(135deg, #500724 0%, #be185d 100%); }
+    .slide-bg-ask       { background: linear-gradient(135deg, #1a2e05 0%, #3f6212 100%); }
+    .timer-pulse { animation: pulse 1s cubic-bezier(0.4,0,0.6,1) infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+  </style>
+</head>
+<body class="bg-gray-900 min-h-screen font-sans" id="appRoot">
+
+  <!-- Top navigation bar -->
+  <nav class="no-print fixed top-0 left-0 right-0 bg-gray-900 border-b border-gray-700 z-50 shadow-xl"
+       role="toolbar" aria-label="ピッチデッキ操作バー">
+    <div class="flex items-center gap-2 px-4 py-2">
+
+      <!-- Brand -->
+      <span class="text-indigo-400 font-bold text-sm mr-2 flex-shrink-0 select-none">PitchDeck</span>
+
+      <!-- Slide tabs (scrollable) -->
+      <div class="flex gap-1 overflow-x-auto flex-1 pb-0.5" id="slideNav" role="tablist" aria-label="スライドナビゲーション"></div>
+
+      <!-- Controls -->
+      <div class="flex items-center gap-1.5 ml-2 flex-shrink-0">
+        <button id="prevBtn"
+          class="bg-gray-700 hover:bg-gray-600 text-white px-2.5 py-1 rounded-lg text-sm transition-colors"
+          aria-label="前のスライドへ">
+          ←
+        </button>
+        <span id="slideIndicator" class="text-gray-300 text-xs font-mono w-10 text-center tabular-nums" aria-live="polite">1/7</span>
+        <button id="nextBtn"
+          class="bg-gray-700 hover:bg-gray-600 text-white px-2.5 py-1 rounded-lg text-sm transition-colors"
+          aria-label="次のスライドへ">
+          →
+        </button>
+
+        <div class="w-px h-5 bg-gray-700 mx-1"></div>
+
+        <button id="timerBtn"
+          class="bg-green-800 hover:bg-green-700 text-green-200 px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
+          aria-label="プレゼンタイマーを開始または停止する">
+          ▶ タイマー
+        </button>
+        <span id="timerDisplay" class="text-green-400 font-mono text-sm w-14 text-center tabular-nums" aria-live="polite">3:00</span>
+
+        <div class="w-px h-5 bg-gray-700 mx-1"></div>
+
+        <button id="editToggleBtn"
+          class="bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
+          aria-label="編集パネルの表示を切り替える">
+          編集 ◀
+        </button>
+        <button id="printBtn"
+          class="bg-blue-700 hover:bg-blue-600 text-white px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
+          aria-label="ピッチデッキをPDFとして印刷保存する">
+          PDF
+        </button>
+        <button id="resetBtn"
+          class="bg-gray-700 hover:bg-gray-600 text-gray-300 px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
+          aria-label="すべてのデータをリセットする">
+          リセット
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main content (below fixed nav) -->
+  <div class="pt-12 flex" id="mainLayout">
+
+    <!-- Slides container -->
+    <div class="flex-1" id="slidesContainer"></div>
+
+    <!-- Editor panel -->
+    <aside class="no-print w-80 flex-shrink-0 bg-gray-800 border-l border-gray-700 overflow-y-auto"
+           id="editorPanel" style="height: calc(100vh - 48px); position: sticky; top: 48px;"
+           aria-label="スライド編集パネル">
+      <div class="p-4 border-b border-gray-700">
+        <h2 class="text-sm font-bold text-gray-200" id="editorTitle">スライドを選択してください</h2>
+        <p class="text-xs text-gray-500 mt-0.5">左側プレビューに即時反映されます</p>
+      </div>
+      <div id="editorFields" class="p-4 flex flex-col gap-3"></div>
+    </aside>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ── Slide definitions ─────────────────────────────────────────────────
+    const SLIDES = [
+      {
+        id: 'cover',
+        label: 'Cover',
+        icon: '🚀',
+        title: 'カバー',
+        bgClass: 'slide-bg-cover',
+        fields: [
+          { key: 'companyName',  label: '会社名・プロダクト名', type: 'text', placeholder: 'Acme, Inc.' },
+          { key: 'tagline',      label: 'キャッチフレーズ',     type: 'text', placeholder: '1行で伝える価値提案' },
+          { key: 'presenterName',label: '発表者名',             type: 'text', placeholder: '山田 太郎' },
+          { key: 'presentDate',  label: '日付',                 type: 'text', placeholder: '2026-12-01' }
+        ]
+      },
+      {
+        id: 'problem',
+        label: 'Problem',
+        icon: '⚠️',
+        title: '課題',
+        bgClass: 'slide-bg-problem',
+        fields: [
+          { key: 'problemTitle', label: '課題タイトル',               type: 'text',     placeholder: '誰がどんな問題を抱えているか' },
+          { key: 'problemDesc',  label: '課題の詳細説明',             type: 'textarea', placeholder: '現状のペイン・不満を具体的に' },
+          { key: 'painPoints',   label: 'ペインポイント（改行区切り）', type: 'textarea', placeholder: '• 時間が3倍かかる\n• コスト超過が頻発\n• 属人化が深刻' }
+        ]
+      },
+      {
+        id: 'solution',
+        label: 'Solution',
+        icon: '💡',
+        title: '解決策',
+        bgClass: 'slide-bg-solution',
+        fields: [
+          { key: 'solutionTitle', label: '解決策タイトル',             type: 'text',     placeholder: '我々が提供するソリューション' },
+          { key: 'solutionDesc',  label: '解決策の説明',               type: 'textarea', placeholder: 'どのようにして課題を解決するか' },
+          { key: 'keyFeatures',   label: '主な機能・特長（改行区切り）', type: 'textarea', placeholder: '• AI自動化で80%削減\n• リアルタイム同期\n• ゼロコード導入' }
+        ]
+      },
+      {
+        id: 'market',
+        label: 'Market',
+        icon: '📊',
+        title: '市場規模',
+        bgClass: 'slide-bg-market',
+        fields: [
+          { key: 'tam',        label: 'TAM（全体市場）',   type: 'text', placeholder: '¥5兆円' },
+          { key: 'sam',        label: 'SAM（対象市場）',   type: 'text', placeholder: '¥500億円' },
+          { key: 'som',        label: 'SOM（獲得可能市場）', type: 'text', placeholder: '¥50億円' },
+          { key: 'marketDesc', label: '市場の説明・根拠',   type: 'textarea', placeholder: '市場トレンド・成長率・根拠データ' }
+        ]
+      },
+      {
+        id: 'product',
+        label: 'Product',
+        icon: '📱',
+        title: 'プロダクト',
+        bgClass: 'slide-bg-product',
+        fields: [
+          { key: 'productDesc',  label: 'プロダクト説明',     type: 'textarea', placeholder: 'どんなプロダクトか・何ができるか' },
+          { key: 'uniqueValue',  label: 'ユニークな価値提案', type: 'text',     placeholder: '競合と比べた独自優位性' },
+          { key: 'demoUrl',      label: 'デモURL',             type: 'text',     placeholder: 'https://demo.example.com' }
+        ]
+      },
+      {
+        id: 'traction',
+        label: 'Traction',
+        icon: '📈',
+        title: 'トラクション',
+        bgClass: 'slide-bg-traction',
+        fields: [
+          { key: 'tractionMetrics', label: '主要KPI・指標（改行区切り）', type: 'textarea', placeholder: '• MRR: ¥500万（前月比+30%）\n• DAU: 1,200人\n• NPS: 72' },
+          { key: 'customers',       label: '主要顧客・導入事例',         type: 'textarea', placeholder: '企業名や業種、利用者の声' },
+          { key: 'growthRate',      label: '成長率・マイルストーン',     type: 'text',     placeholder: '月次30%成長・6ヶ月で100社突破' }
+        ]
+      },
+      {
+        id: 'team',
+        label: 'Team',
+        icon: '👥',
+        title: 'チーム',
+        bgClass: 'slide-bg-team',
+        fields: [
+          { key: 'teamMembers', label: 'メンバー（改行区切り）',   type: 'textarea', placeholder: '山田太郎 / CEO（元Google・10年の経験）\n佐藤花子 / CTO（機械学習専門家）' },
+          { key: 'advisors',    label: 'アドバイザー・投資家',     type: 'textarea', placeholder: '著名VCや業界エキスパートの名前' },
+          { key: 'teamWhy',     label: 'なぜ我々か？',             type: 'textarea', placeholder: 'チームの強み・なぜこの問題を解けるか' }
+        ]
+      },
+      {
+        id: 'ask',
+        label: 'Ask',
+        icon: '🎯',
+        title: '資金調達',
+        bgClass: 'slide-bg-ask',
+        fields: [
+          { key: 'raiseAmount',  label: '調達額',                  type: 'text',     placeholder: '3億円' },
+          { key: 'useOfFunds',   label: '資金用途（改行区切り）',   type: 'textarea', placeholder: '• エンジニア採用（40%）\n• 営業・マーケ（30%）\n• 製品開発（30%）' },
+          { key: 'timeline',     label: 'マイルストーン・ロードマップ', type: 'textarea', placeholder: 'Q1: β版ローンチ\nQ2: 有料100社\nQ4: シリーズA' }
+        ]
+      }
+    ];
+
+    // ── State ─────────────────────────────────────────────────────────────
+    let currentIdx = 0;
+    let editorVisible = true;
+    let timerInterval = null;
+    let timerRunning = false;
+    let timerSeconds = 180;
+    let data = {};
+
+    function saveData() { try { localStorage.setItem('pitchDeck2', JSON.stringify(data)); } catch(e) {} }
+    function loadData() {
+      try { const d = localStorage.getItem('pitchDeck2'); if (d) data = JSON.parse(d); } catch(e) {}
+    }
+
+    // ── Build slide tabs ──────────────────────────────────────────────────
+    function buildNav() {
+      const nav = document.getElementById('slideNav');
+      nav.textContent = '';
+      SLIDES.forEach((sl, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'slide-nav-btn text-xs font-semibold px-2.5 py-1 rounded-lg text-gray-400 hover:bg-gray-700 transition-colors' + (idx === currentIdx ? ' active' : '');
+        btn.textContent = sl.label;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', idx === currentIdx ? 'true' : 'false');
+        btn.setAttribute('aria-label', sl.title + ' スライドへ移動');
+        btn.addEventListener('click', () => goToSlide(idx));
+        nav.appendChild(btn);
+      });
+      document.getElementById('slideIndicator').textContent = (currentIdx + 1) + '/' + SLIDES.length;
+    }
+
+    // ── Build slide HTML (all, hidden except current) ─────────────────────
+    function buildSlides() {
+      const container = document.getElementById('slidesContainer');
+      container.textContent = '';
+
+      SLIDES.forEach((sl, idx) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'slide-wrapper' + (idx !== 0 ? ' hidden' : '');
+        wrapper.id = 'slide-' + idx;
+        wrapper.setAttribute('role', 'tabpanel');
+        wrapper.setAttribute('aria-label', sl.title + ' スライド');
+
+        // Slide display area
+        const slide = document.createElement('div');
+        slide.className = sl.bgClass + ' min-h-screen flex flex-col items-center justify-center px-12 py-10 relative';
+
+        // Slide number badge
+        const badge = document.createElement('div');
+        badge.className = 'absolute top-6 right-6 text-xs font-mono text-white opacity-30';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.textContent = (idx + 1) + ' / ' + SLIDES.length;
+        slide.appendChild(badge);
+
+        // Icon
+        const iconEl = document.createElement('div');
+        iconEl.className = 'text-6xl mb-5 select-none';
+        iconEl.setAttribute('aria-hidden', 'true');
+        iconEl.textContent = sl.icon;
+        slide.appendChild(iconEl);
+
+        // Slide title
+        const titleEl = document.createElement('h2');
+        titleEl.className = 'text-4xl font-black text-white mb-8 tracking-tight text-center';
+        titleEl.textContent = sl.title;
+        slide.appendChild(titleEl);
+
+        // Content area
+        const contentArea = document.createElement('div');
+        contentArea.className = 'max-w-2xl w-full flex flex-col gap-4 items-center text-center';
+        contentArea.id = 'slideContent-' + idx;
+        slide.appendChild(contentArea);
+
+        // Bottom hint
+        const hint = document.createElement('div');
+        hint.className = 'no-print absolute bottom-5 left-0 right-0 flex justify-center gap-6';
+        const hintL = document.createElement('span');
+        hintL.className = 'text-xs text-white opacity-20';
+        hintL.setAttribute('aria-hidden', 'true');
+        hintL.textContent = '← →  キーボードで移動';
+        hint.appendChild(hintL);
+        slide.appendChild(hint);
+
+        wrapper.appendChild(slide);
+        container.appendChild(wrapper);
+
+        renderSlideContent(idx);
+      });
+    }
+
+    // ── Render slide content from data ────────────────────────────────────
+    function renderSlideContent(idx) {
+      const sl = SLIDES[idx];
+      const area = document.getElementById('slideContent-' + idx);
+      if (!area) return;
+      area.textContent = '';
+
+      sl.fields.forEach(f => {
+        const val = (data[f.key] || '').trim();
+        if (!val) return;
+
+        const isTitle   = f.key.endsWith('Name') || f.key.endsWith('Title') || f.key === 'tam' || f.key === 'sam' || f.key === 'som' || f.key === 'raiseAmount' || f.key === 'tagline';
+        const isList    = f.key.endsWith('Points') || f.key.endsWith('Features') || f.key.endsWith('Metrics') || f.key === 'teamMembers' || f.key === 'useOfFunds' || f.key === 'timeline';
+
+        if (isList) {
+          const lines = val.split('\n').filter(l => l.trim());
+          const ul = document.createElement('div');
+          ul.className = 'flex flex-col gap-2 w-full';
+          lines.forEach(line => {
+            const item = document.createElement('div');
+            item.className = 'bg-white bg-opacity-10 backdrop-blur-sm rounded-xl px-5 py-2.5 text-white text-left font-medium text-sm';
+            item.textContent = line.replace(/^[•\-\*]\s*/, '• ').trim();
+            ul.appendChild(item);
+          });
+          area.appendChild(ul);
+        } else if (isTitle) {
+          const p = document.createElement('p');
+          p.className = 'text-3xl font-black text-white drop-shadow-lg';
+          p.textContent = val;
+          area.appendChild(p);
+        } else {
+          const p = document.createElement('p');
+          p.className = 'text-base text-white text-opacity-85 leading-relaxed max-w-lg';
+          p.textContent = val;
+          area.appendChild(p);
+        }
+      });
+
+      // Show placeholder if no data
+      if (area.childElementCount === 0) {
+        const ph = document.createElement('p');
+        ph.className = 'text-white opacity-30 text-sm italic';
+        ph.textContent = '右パネルで内容を入力してください';
+        ph.setAttribute('aria-label', 'スライドにコンテンツがまだ入力されていません');
+        area.appendChild(ph);
+      }
+    }
+
+    // ── Build editor for a slide ──────────────────────────────────────────
+    function buildEditor(idx) {
+      const sl = SLIDES[idx];
+      document.getElementById('editorTitle').textContent = sl.icon + ' ' + sl.title + ' — 入力';
+      const fields = document.getElementById('editorFields');
+      fields.textContent = '';
+
+      sl.fields.forEach(f => {
+        const wrap = document.createElement('div');
+
+        const label = document.createElement('label');
+        label.className = 'block text-xs font-semibold text-gray-400 mb-1';
+        label.textContent = f.label;
+        label.setAttribute('for', 'ef-' + f.key);
+        wrap.appendChild(label);
+
+        let input;
+        if (f.type === 'textarea') {
+          input = document.createElement('textarea');
+          input.rows = 4;
+          input.className = 'w-full bg-gray-700 border border-gray-600 rounded-xl px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y';
+        } else {
+          input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'w-full bg-gray-700 border border-gray-600 rounded-xl px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+        }
+        input.id        = 'ef-' + f.key;
+        input.value     = data[f.key] || '';
+        input.placeholder = f.placeholder;
+        input.setAttribute('aria-label', f.label);
+        input.addEventListener('input', () => {
+          data[f.key] = input.value;
+          saveData();
+          renderSlideContent(idx);
+        });
+        wrap.appendChild(input);
+        fields.appendChild(wrap);
+      });
+    }
+
+    // ── Navigation ────────────────────────────────────────────────────────
+    function goToSlide(idx) {
+      document.getElementById('slide-' + currentIdx).classList.add('hidden');
+      currentIdx = idx;
+      document.getElementById('slide-' + idx).classList.remove('hidden');
+      buildNav();
+      buildEditor(idx);
+      resetTimer();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => {
+      if (currentIdx > 0) goToSlide(currentIdx - 1);
+    });
+    document.getElementById('nextBtn').addEventListener('click', () => {
+      if (currentIdx < SLIDES.length - 1) goToSlide(currentIdx + 1);
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', e => {
+      const tag = document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (currentIdx < SLIDES.length - 1) goToSlide(currentIdx + 1);
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (currentIdx > 0) goToSlide(currentIdx - 1);
+      }
+    });
+
+    // ── Timer ─────────────────────────────────────────────────────────────
+    function updateTimerDisplay() {
+      const abs = Math.abs(timerSeconds);
+      const m   = Math.floor(abs / 60);
+      const s   = abs % 60;
+      const sign = timerSeconds < 0 ? '-' : '';
+      const disp = document.getElementById('timerDisplay');
+      disp.textContent = sign + m + ':' + String(s).padStart(2, '0');
+      if (timerSeconds <= 10 && timerSeconds > 0) {
+        disp.classList.add('text-red-400', 'timer-pulse');
+        disp.classList.remove('text-green-400');
+      } else if (timerSeconds < 0) {
+        disp.classList.add('text-red-400');
+        disp.classList.remove('timer-pulse', 'text-green-400');
+      } else {
+        disp.classList.remove('text-red-400', 'timer-pulse');
+        disp.classList.add('text-green-400');
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerSeconds = 180;
+      updateTimerDisplay();
+      const btn = document.getElementById('timerBtn');
+      btn.textContent = '▶ タイマー';
+      btn.classList.remove('bg-red-800');
+      btn.classList.add('bg-green-800');
+    }
+
+    document.getElementById('timerBtn').addEventListener('click', () => {
+      const btn = document.getElementById('timerBtn');
+      if (timerRunning) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        btn.textContent = '▶ タイマー';
+        btn.classList.remove('bg-red-800', 'hover:bg-red-700');
+        btn.classList.add('bg-green-800', 'hover:bg-green-700');
+      } else {
+        timerRunning = true;
+        btn.textContent = '⏸ 停止';
+        btn.classList.remove('bg-green-800', 'hover:bg-green-700');
+        btn.classList.add('bg-red-800', 'hover:bg-red-700');
+        timerInterval = setInterval(() => {
+          timerSeconds--;
+          updateTimerDisplay();
+          if (timerSeconds < -60) { clearInterval(timerInterval); timerRunning = false; }
+        }, 1000);
+      }
+    });
+
+    // ── Edit toggle ───────────────────────────────────────────────────────
+    document.getElementById('editToggleBtn').addEventListener('click', () => {
+      const panel = document.getElementById('editorPanel');
+      const btn   = document.getElementById('editToggleBtn');
+      editorVisible = !editorVisible;
+      panel.classList.toggle('hidden', !editorVisible);
+      btn.textContent = editorVisible ? '編集 ◀' : '編集 ▶';
+    });
+
+    // ── Print ─────────────────────────────────────────────────────────────
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+    // ── Reset ─────────────────────────────────────────────────────────────
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (!confirm('すべてのデータをリセットしますか？')) return;
+      data = {};
+      saveData();
+      SLIDES.forEach((_, idx) => renderSlideContent(idx));
+      buildEditor(currentIdx);
+    });
+
+    // ── Init ──────────────────────────────────────────────────────────────
+    loadData();
+    buildNav();
+    buildSlides();
+    buildEditor(0);
+    updateTimerDisplay();
+  </script>
+</body>
+</html>
